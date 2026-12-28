@@ -25,17 +25,26 @@
   :ensure t)
 
 
-(use-package markdown-mode
-  :ensure t
-  :mode (("\\.md\\'" . markdown-mode))
+(use-package markdown-ts-mode
+  :ensure nil  ; emacs 31.1 builtin
+  :mode ("\\.md\\'" . markdown-ts-mode)
   :init
-  (setq markdown-command "multimarkdown") ; または "pandoc --from=markdown --to=html5"
+  ;; 初回のファイルオープン時に mode 初期化へ確実に効かせるため :init で設定する
+  ;; 簡易化方針: optional な拡張機能は無効化し、highlight + imenu 中心で使う
+  (setq markdown-ts-menu-bar-show nil
+        markdown-ts-fontify-code-blocks-natively nil
+        markdown-ts-enable-code-block-context-mode nil
+        markdown-ts-enable-table-mode nil
+        markdown-ts-inline-images nil
+        markdown-ts-hide-markup nil)
 
-  :bind (:map markdown-mode-map
+  :bind (:map markdown-ts-mode-map
               ("C-c <henkan>" . my:tab-line-next-tab)
               ("C-c <muhenkan>" . my:tab-line-prev-tab)
+              ("C-c C-p" . my:tab-line-prev-tab)
+              ("C-c C-n" . my:tab-line-next-tab)
 
-              ;; indent/unindentのtoggleだけで十分
+              ;; indent/unindentのtoggleだけで十分 (markdown-ts-mode の TAB は outline-cycle だが潰す)
               ("TAB" . my:indent-rigitly)
               ("<tab>" . my:indent-rigitly)
               ("S-TAB" . my:unindent-rigitly)
@@ -43,42 +52,37 @@
               ("S-<tab>" . my:unindent-rigitly)
               ("<S-iso-lefttab>" . my:unindent-rigitly)
 
-              ;; 移動はここでも有効になってほしい
-              ("C-c <muhenkan>" . my:tab-line-prev-tab)
-              ("C-c C-p"         . my:tab-line-prev-tab)
-              ("C-c <henkan>"   . my:tab-line-next-tab)
-              ("C-c C-n"         . my:tab-line-next-tab)
-
-              ("C-c n" . markdown-forward-block)
-              ("C-c p" . markdown-backward-block)
-
               ("C-c c" . side-pocket:toggle-buffer)
               )
 
-  :config
-  ;; よく使うカスタマイズ
-  (setq markdown-asymmetric-header t)      ; # 見出しを非対称にする（GitHub風）
-  (setq markdown-indent-on-enter 'indent-and-new-item)
-
-  ;; 便利なフック
-  (add-hook 'markdown-mode-hook #'visual-line-mode))
+  :hook (markdown-ts-mode . visual-line-mode))
 
 
 (use-package go-mode
   :mode (("\\.go$" . go-mode))
   )
 
-(unless (boundp 'treesit-language-source-alist)
-  (defvar treesit-language-source-alist nil)
-  )
+;;----------------------------------------
+;; tree-sitter (emacs 31.1 標準の仕組みに寄せる)
+;; see: https://s.conao3.com/blog/2026/64079b
+;;----------------------------------------
+;; treesit-enabled-modes は :set 関数付きの custom variable なので setq ではなく setopt を使う
+;; grammar の導入は Emacs の自動導入に任せる (nix では供給しない)
+(require 'treesit)
+(setopt treesit-enabled-modes
+        '(yaml-ts-mode json-ts-mode python-ts-mode bash-ts-mode))
+;; 未導入 grammar の言語を開いたときに確認してからビルド導入する
+(setopt treesit-auto-install-grammar 'ask)
 
 
 (use-package moonbit-mode
   :vc (:url "https://github.com/podhmo/moonbit-mode" :rev "856b781053212235280caef06a9f9abf387bc9b9")
   :ensure t
   :init
+  ;; 組み込み recipe がない言語だけ自分で追加する (commit pin する)
   (add-to-list 'treesit-language-source-alist
-               '(moonbit "https://github.com/moonbitlang/tree-sitter-moonbit"))
+               '(moonbit "https://github.com/moonbitlang/tree-sitter-moonbit"
+                         :commit "6cf40c415f7627c118c5f3735175d00aa2fb59aa"))
 
   :hook (moonbit-mode . my:moonbit-setup)
   :bind (:map moonbit-mode-map
@@ -94,26 +98,6 @@
 (use-package yaml-ts-mode
   :mode (("\\.ya?ml$" . yaml-ts-mode))
 )
-
-;;----------------------------------------
-;; TODO: tree-sitter
-;;----------------------------------------
-;; ;; activate tree-sitter
-;; see: M-x view-emacs-news
-;; see: https://www.masteringemacs.org/article/how-to-get-started-tree-sitter
-
-;; (push '(typescript "https://github.com/tree-sitter/tree-sitter-typescript" "master" "typescript/src") treesit-language-source-alist)
-;; (push '(mermaid "https://github.com/monaqa/tree-sitter-mermaid" "master" "src") treesit-language-source-alist)
-;; (push '(yaml "https://github.com/ikatyang/tree-sitter-yaml" "master" "src") treesit-language-source-alist)
-;; (push '(markdown "https://github.com/ikatyang/tree-sitter-markdown") treesit-language-source-alist)
-
-;;
-;; (treesit-install-language-grammar 'typescript) ;; generate tree-sitter/libtree-sitter-typescript.so
-;; (treesit-install-language-grammar 'mermaid)
-;; (treesit-install-language-grammar 'yaml)
-;; (treesit-install-language-grammar 'markdown)
-;; (treesit-install-language-grammar 'markdown-inline)
-
 
 ;; ===============================================
 ;; 現代的なミニバッファ補完環境（Vertico + Consult + Marginalia + Orderless）

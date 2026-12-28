@@ -228,9 +228,13 @@
 
 (use-package text-mode
   :init
-  ;; markdown-modeがない場合はtext-modeに
-  (unless (locate-library "markdown-mode")
-    (add-to-list  'auto-mode-alist '("\\.md" .  text-mode))
+  ;; markdown-ts-modeがない場合はtext-modeに (emacs 31.1以降は組み込みなので通常はmarkdown-ts-mode)
+  ;; (markdown-ts-modeはautoloadされていないので自分でautoloadを張る)
+  (if (locate-library "markdown-ts-mode")
+      (progn
+        (autoload 'markdown-ts-mode "markdown-ts-mode" nil t)
+        (add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-ts-mode)))
+    (add-to-list 'auto-mode-alist '("\\.md\\'" . text-mode))
     )
 
   :preface

@@ -14,6 +14,53 @@
 (defvar rebirth-check--done nil)
 (defvar rebirth-check--phase "early-init")
 (defvar rebirth-check--t0 (current-time))
+(defvar rebirth-check--ts-report nil "alist of tree-sitter verification results")
+
+(defun rebirth-check--verify-treesit ()
+  "Install missing grammars (non-interactively) and probe markdown-ts-mode.
+Runs inside the check instance, where a blocking prompt would hang the probe,
+so grammars are installed directly instead of relying on `treesit-auto-install-grammar' = ask."
+  (when (and (fboundp 'treesit-available-p) (treesit-available-p))
+    ;; built-in recipes live in the mode files; load them so the recipes are registered
+    (require 'markdown-ts-mode)
+    (require 'yaml-ts-mode)
+    ;; grammar cache is shared with the source rebirth/ through the rsync copy;
+    ;; only grammars not shipped there (markdown / markdown-inline) are built here
+    (dolist (lang '(markdown markdown-inline yaml moonbit))
+      (unless (treesit-language-available-p lang t)
+        (condition-case err
+            (treesit-install-language-grammar lang)
+          (error (push (cons (intern (format "install-error-%s" lang)) err)
+                       rebirth-check--ts-report)))))
+    (setq rebirth-check--ts-report
+          (append
+           `((enabled-modes . ,(and (boundp 'treesit-enabled-modes) treesit-enabled-modes))
+             (auto-install-grammar . ,(and (boundp 'treesit-auto-install-grammar)
+                                           treesit-auto-install-grammar))
+             (extra-load-path . ,(and (boundp 'treesit-extra-load-path) treesit-extra-load-path))
+             (lang-markdown . ,(treesit-language-available-p 'markdown))
+             (lang-markdown-inline . ,(treesit-language-available-p 'markdown-inline))
+             (lang-yaml . ,(treesit-language-available-p 'yaml))
+             (lang-moonbit . ,(treesit-language-available-p 'moonbit)))
+           rebirth-check--ts-report))
+    ;; open a .md sample and record what mode / imenu we actually get
+    (when-let* ((file (getenv "REBIRTH_CHECK_FILE")))
+      (condition-case err
+          (when (string-suffix-p ".md" file)
+            (with-current-buffer (find-file-noselect file)
+              (push (cons 'md-major-mode major-mode) rebirth-check--ts-report)
+              (push (cons 'md-imenu-function imenu-create-index-function)
+                    rebirth-check--ts-report)
+              (when (and (boundp 'imenu-create-index-function)
+                         imenu-create-index-function)
+                (condition-case nil
+                    (let ((index (funcall imenu-create-index-function)))
+                      (push (cons 'md-imenu-headings
+                                  (seq-take (mapcar #'car index) 5))
+                            rebirth-check--ts-report))
+                  (error nil))))
+            (kill-buffer (get-file-buffer file)))
+        (error (push (cons 'md-open-error err) rebirth-check--ts-report))))))
 
 (defun rebirth-check--buffer (name)
   (if-let* ((b (get-buffer name)))
@@ -24,6 +71,7 @@
   (unless rebirth-check--done
     (setq rebirth-check--done t)
     (redisplay t)
+    (rebirth-check--verify-treesit)
     (let* ((warnings (rebirth-check--buffer "*Warnings*"))
            (backtrace (rebirth-check--buffer "*Backtrace*"))
            (ok (and (eq rebirth-check--phase 'startup-done)
@@ -53,7 +101,8 @@
                      (treesit-available . ,(and (fboundp 'treesit-available-p) (treesit-available-p)))
                      (native-comp . ,(and (fboundp 'native-comp-available-p) (native-comp-available-p)))
                      (major-mode . ,major-mode)
-                     (buffers . ,(mapcar #'buffer-name (buffer-list)))))
+                     (buffers . ,(mapcar #'buffer-name (buffer-list)))
+                     ,@rebirth-check--ts-report))
             (insert (format "%s: %S\n" (car kv) (cdr kv))))))
       ;; init.el opens the latest ~/memo/memo*.md (private notes).  Swap the
       ;; visible buffer before the screenshot so it never leaks into a shot.
