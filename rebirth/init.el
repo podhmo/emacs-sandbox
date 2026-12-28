@@ -228,9 +228,13 @@
 
 (use-package text-mode
   :init
-  ;; markdown-modeがない場合はtext-modeに
-  (unless (locate-library "markdown-mode")
-    (add-to-list  'auto-mode-alist '("\\.md" .  text-mode))
+  ;; markdown-ts-modeがない場合はtext-modeに (emacs 31.1以降は組み込みなので通常はmarkdown-ts-mode)
+  ;; (markdown-ts-modeはautoloadされていないので自分でautoloadを張る)
+  (if (locate-library "markdown-ts-mode")
+      (progn
+        (autoload 'markdown-ts-mode "markdown-ts-mode" nil t)
+        (add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-ts-mode)))
+    (add-to-list 'auto-mode-alist '("\\.md\\'" . text-mode))
     )
 
   :preface
@@ -590,6 +594,15 @@ desync 中は M-x すら mozc に吸われて入力できないので、外部�
 
 (load custom-file)
 
+;;----------------------------------------
+;; init after
+;;----------------------------------------
+;; memo*.md を開く前に読み込んでおく。後から読むと memo buffer には markdown-ts-mode の
+;; optional 機能の無効化や visual-line-mode が適用されない (mode 初期化済みのため)
+(defvar my:use-after-init nil "これが有効なときにはサードパーティのコードを有効にする。通常はcustom-settings.elで設定される")
+(when my:use-after-init
+  (load-file (concat (current-directory) "after-init.el")))
+
 ;; after initialize settings
 (pcase system-type
   ('darwin
@@ -601,11 +614,3 @@ desync 中は M-x すら mozc に吸われて入力できないので、外部�
   )
 
 (setq debug-on-error nil)  ;; disable in daily life
-
-
-;;----------------------------------------
-;; init after
-;;----------------------------------------
-(defvar my:use-after-init nil "これが有効なときにはサードパーティのコードを有効にする。通常はcustom-settings.elで設定される")
-(when my:use-after-init
-  (load-file (concat (current-directory) "after-init.el")))
