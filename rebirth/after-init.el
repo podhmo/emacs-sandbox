@@ -58,8 +58,11 @@
   :hook (markdown-ts-mode . visual-line-mode))
 
 
-(use-package go-mode
-  :mode (("\\.go$" . go-mode))
+;; go-mode (外部パッケージ) は入れずに組み込みの go-ts-mode を使う
+;; grammar が未導入でも go-ts-mode 自体は autoload されているので revert-buffer 等で file-missing にならない
+(use-package go-ts-mode
+  :ensure nil
+  :mode (("\\.go\\'" . go-ts-mode))
   )
 
 ;;----------------------------------------
