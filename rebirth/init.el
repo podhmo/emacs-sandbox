@@ -594,6 +594,15 @@ desync 中は M-x すら mozc に吸われて入力できないので、外部�
 
 (load custom-file)
 
+;;----------------------------------------
+;; init after
+;;----------------------------------------
+;; memo*.md を開く前に読み込んでおく。後から読むと memo buffer には markdown-ts-mode の
+;; optional 機能の無効化や visual-line-mode が適用されない (mode 初期化済みのため)
+(defvar my:use-after-init nil "これが有効なときにはサードパーティのコードを有効にする。通常はcustom-settings.elで設定される")
+(when my:use-after-init
+  (load-file (concat (current-directory) "after-init.el")))
+
 ;; after initialize settings
 (pcase system-type
   ('darwin
@@ -605,11 +614,3 @@ desync 中は M-x すら mozc に吸われて入力できないので、外部�
   )
 
 (setq debug-on-error nil)  ;; disable in daily life
-
-
-;;----------------------------------------
-;; init after
-;;----------------------------------------
-(defvar my:use-after-init nil "これが有効なときにはサードパーティのコードを有効にする。通常はcustom-settings.elで設定される")
-(when my:use-after-init
-  (load-file (concat (current-directory) "after-init.el")))

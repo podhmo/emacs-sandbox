@@ -27,6 +27,8 @@
 
 (use-package markdown-ts-mode
   :ensure nil  ; emacs 31.1 builtin
+  ;; 組み込み markdown-ts-mode がない emacs では init.el 側の fallback (text-mode) に任せる
+  :if (locate-library "markdown-ts-mode")
   :mode ("\\.md\\'" . markdown-ts-mode)
   :init
   ;; 初回のファイルオープン時に mode 初期化へ確実に効かせるため :init で設定する
@@ -55,7 +57,18 @@
               ("C-c c" . side-pocket:toggle-buffer)
               )
 
-  :hook (markdown-ts-mode . visual-line-mode))
+  :hook (markdown-ts-mode . my:markdown-ts-setup)
+
+  :config
+  (defun my:markdown-ts-setup ()
+    (visual-line-mode)
+    ;; markdown-ts-mode は outline-minor-mode-cycle を t にする。
+    ;; minor mode の keymap は major mode より優先されるので、見出し行で TAB/backtab を押すと
+    ;; my:indent-rigitly ではなく outline の折りたたみが実行されてしまう。buffer local に無効化する
+    ;; (outline-minor-mode 自体は残るので見出し移動や明示的な折りたたみは使える)
+    (when (boundp 'outline-minor-mode-cycle)
+      (setq-local outline-minor-mode-cycle nil))
+    ))
 
 
 ;; go-mode (外部パッケージ) が入っていればそちらを、なければ組み込みの go-ts-mode を使う
