@@ -76,7 +76,7 @@
 
 
 (use-package moonbit-mode
-  :vc (:url "https://github.com/podhmo/moonbit-mode" :rev "856b781053212235280caef06a9f9abf387bc9b9")
+  :vc (:url "https://github.com/podhmo/moonbit-mode" :rev "af3f66714d0d525055d5becfc827f9a53ab96d27")
   :ensure t
   :init
   ;; 組み込み recipe がない言語だけ自分で追加する (commit pin する)
