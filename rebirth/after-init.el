@@ -58,12 +58,13 @@
   :hook (markdown-ts-mode . visual-line-mode))
 
 
-;; go-mode (外部パッケージ) は入れずに組み込みの go-ts-mode を使う
-;; grammar が未導入でも go-ts-mode 自体は autoload されているので revert-buffer 等で file-missing にならない
-(use-package go-ts-mode
-  :ensure nil
-  :mode (("\\.go\\'" . go-ts-mode))
-  )
+;; go-mode (外部パッケージ) が入っていればそちらを、なければ組み込みの go-ts-mode を使う
+;; go-ts-mode は grammar 未導入でも autoload されているので revert-buffer 等で file-missing にならない
+;; (go-mode を使う場合でも treesit-enabled-modes に go-ts-mode は入れない。remap で go-ts-mode に
+;;  上書きされて go-mode が選べなくなるため)
+(if (locate-library "go-mode")
+    (add-to-list 'auto-mode-alist '("\\.go\\'" . go-mode))
+  (add-to-list 'auto-mode-alist '("\\.go\\'" . go-ts-mode)))
 
 ;;----------------------------------------
 ;; tree-sitter (emacs 31.1 標準の仕組みに寄せる)
